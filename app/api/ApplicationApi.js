@@ -179,9 +179,11 @@ const ApplicationApi = {
                     },
                     from: chain_from.get("id"),
                     to: chain_to.get("id"),
-                    amount: {amount, asset_id: chain_asset.get("id")},
-                    memo: memo_object
+                    amount: {amount, asset_id: chain_asset.get("id")}
                 });
+                // fromObject cannot encode a plaintext memo. CubWallet encrypts
+                // the string itself, so attach it after the serializer runs.
+                if (memo_object != null) transfer_op[1].memo = memo_object;
                 if (__DEV__) {
                     console.log("built transfer", transfer_op, tr);
                 }
@@ -337,7 +339,7 @@ const ApplicationApi = {
             void chain_to;
 
             let tr = new TransactionBuilder();
-            tr.add_type_operation("asset_issue", {
+            let issue_op = tr.get_type_operation("asset_issue", {
                 fee: {
                     amount: 0,
                     asset_id: 0
@@ -347,9 +349,10 @@ const ApplicationApi = {
                     amount: amount,
                     asset_id: asset_id
                 },
-                issue_to_account: to_account,
-                memo: memo_object
+                issue_to_account: to_account
             });
+            if (memo_object != null) issue_op[1].memo = memo_object;
+            tr.add_operation(issue_op);
 
             return WalletDb.process_transaction(tr, null, true);
         });
@@ -620,10 +623,10 @@ const ApplicationApi = {
                 amount_to_withdraw: {
                     amount: claimAssetAmount,
                     asset_id: objects.claimAsset.get("id")
-                },
-                memo: memo_object ? memo_object : undefined
+                }
             }
         );
+        if (memo_object != null) op[1].memo = memo_object;
 
         transactionBuilder.add_operation(op);
         await WalletDb.process_transaction(transactionBuilder, null, broadcast);

@@ -1,6 +1,8 @@
 import assert from "assert";
+import {ops} from "bitsharesjs";
 import {
     CHAIN_IDS,
+    assertCubSignParams,
     attachBroadcast,
     createMockProvider,
     isCubWalletProvider,
@@ -78,6 +80,70 @@ describe("cubwallet provider", function() {
     it("turns a plaintext buffer memo into a string", function() {
         assert.strictEqual(memoForWallet(Buffer.from("hello")), "hello");
         assert.strictEqual(memoForWallet({plaintext: "hi"}), "hi");
+    });
+
+    it("turns bitsharesjs fromObject ids and Longs into CubWallet JSON", function() {
+        const body = ops.transfer.fromObject({
+            fee: {amount: 0, asset_id: "1.3.0"},
+            from: "1.2.100",
+            to: "1.2.17",
+            amount: {amount: 100000, asset_id: "1.3.0"},
+            extensions: []
+        });
+        body.memo = "order #123";
+        assert.strictEqual(typeof body.from, "number");
+        assert.strictEqual(body.fee.asset_id, 0);
+        const opsOut = operationsFromTransaction({operations: [[0, body]]});
+        assert.deepStrictEqual(opsOut, [
+            [
+                "transfer",
+                {
+                    fee: {amount: "0", asset_id: "1.3.0"},
+                    from: "1.2.100",
+                    to: "1.2.17",
+                    amount: {amount: "100000", asset_id: "1.3.0"},
+                    memo: "order #123",
+                    extensions: []
+                }
+            ]
+        ]);
+        assertCubSignParams(opsOut);
+    });
+
+    it("converts a limit-order expiration number into an ISO timestamp", function() {
+        const body = ops.limit_order_create.fromObject({
+            fee: {amount: 0, asset_id: "1.3.0"},
+            seller: "1.2.100",
+            amount_to_sell: {amount: "1", asset_id: "1.3.0"},
+            min_to_receive: {amount: "1", asset_id: "1.3.113"},
+            expiration: "2030-01-01T00:00:00",
+            fill_or_kill: false,
+            extensions: []
+        });
+        assert.strictEqual(typeof body.expiration, "number");
+        assert.strictEqual(typeof body.seller, "number");
+        const op = toCubOperation([1, body]);
+        assert.strictEqual(op[0], "limit_order_create");
+        assert.strictEqual(op[1].seller, "1.2.100");
+        assert.strictEqual(op[1].expiration, "2030-01-01T00:00:00");
+        assert.strictEqual(op[1].fill_or_kill, false);
+        assertCubSignParams([op]);
+    });
+
+    it("rejects the raw fromObject shape the way CubWallet's serializer does", function() {
+        const provider = createMockProvider();
+        return signAndBroadcast(provider, [
+            [
+                "transfer",
+                {from: 100, to: "1.2.17", amount: {amount: "1", asset_id: 0}}
+            ]
+        ])
+            .then(() => {
+                throw new Error("expected rejection");
+            })
+            .catch(error => {
+                assert.strictEqual(error.message, "invalid account id: 100");
+            });
     });
 
     it("normalizes nested proposal operations", function() {
