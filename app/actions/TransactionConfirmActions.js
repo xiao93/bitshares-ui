@@ -42,21 +42,29 @@ class TransactionConfirmActions {
                 .catch(error => {
                     console.error(error);
                     clearTimeout(broadcast_timeout);
-                    // messages of length 1 are local exceptions (use the 1st line)
-                    // longer messages are remote API exceptions (use the 1st line)
-                    let message = "An error occured while broadcasting";
+                    // A single-line message is a local failure, including the
+                    // text CubWallet returns (for example "invalid account id").
+                    // Multi-line messages are witness-node exceptions: the
+                    // first line is a summary and the second line may be JSON.
+                    const raw =
+                        error && typeof error.message === "string"
+                            ? error.message
+                            : String(error || "");
+                    let message =
+                        raw.split("\n")[0] ||
+                        "An error occured while broadcasting";
                     let jsonError = {};
 
-                    // try to break down the error in human readable pieces
-                    let splitError = error.message.split("\n");
+                    let splitError = raw.split("\n");
                     let data, code;
                     if (splitError.length > 1) {
                         try {
                             jsonError = JSON.parse(splitError[1]);
                             data = jsonError.data;
                             code = jsonError.code;
-                            message = jsonError.message;
+                            if (jsonError.message) message = jsonError.message;
                         } catch (err) {
+                            message = raw;
                             // try to convert to JSON what's possible
                             splitError = splitError.map(text => {
                                 try {

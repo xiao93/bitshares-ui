@@ -296,12 +296,77 @@ export function toPlain(value) {
     return value;
 }
 
+let bitsharesOps = undefined;
+
+function getOps() {
+    if (bitsharesOps !== undefined) return bitsharesOps;
+    try {
+        bitsharesOps = require("bitsharesjs").ops || null;
+    } catch (e) {
+        bitsharesOps = null;
+    }
+    return bitsharesOps;
+}
+
+function isPlaintextMemo(memo) {
+    if (typeof memo === "string") return true;
+    return !!(
+        memo &&
+        typeof memo === "object" &&
+        memo.plaintext != null &&
+        memo.from == null &&
+        memo.message == null
+    );
+}
+
+function omitUndefined(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value))
+        return value;
+    const out = {};
+    Object.keys(value).forEach(key => {
+        if (value[key] !== undefined) out[key] = value[key];
+    });
+    return out;
+}
+
+/**
+ * bitsharesjs `Serializer.fromObject` stores protocol ids as instance numbers
+ * (`1.2.100` becomes `100`, `1.3.0` becomes `0`) and int64 amounts as Longs.
+ * CubWallet's serializer only accepts the JSON form (`"1.2.100"`, decimal
+ * strings, ISO timestamps) and rejects anything else before the approval
+ * window opens. `ops[name].toObject` is the inverse of that fromObject.
+ * A plaintext memo is not a memo_data struct, so it is kept aside.
+ */
+function materializeOperation(name, data) {
+    if (!data || typeof data !== "object") return data;
+    const serializer = getOps() && getOps()[name];
+    if (!serializer || typeof serializer.toObject !== "function") return data;
+    const memo = data.memo;
+    const keepMemo = isPlaintextMemo(memo);
+    const copy = {};
+    Object.keys(data).forEach(key => {
+        copy[key] = data[key];
+    });
+    if (keepMemo) delete copy.memo;
+    try {
+        const wired = serializer.toObject(copy);
+        if (keepMemo) {
+            wired.memo =
+                typeof memo === "string" ? memo : String(memo.plaintext);
+        }
+        return wired;
+    } catch (e) {
+        return data;
+    }
+}
+
 export function toCubOperation(pair) {
     if (!isOperationPair(pair)) {
         throw new Error("operation must be [type, data]");
     }
     const name = getOperationName(pair[0]);
-    const data = toPlain(pair[1]);
+    let data = toPlain(materializeOperation(name, pair[1]));
+    data = omitUndefined(data);
     if (data && data.proposed_ops) {
         data.proposed_ops = data.proposed_ops.map(entry => {
             if (entry && entry.op && isOperationPair(entry.op)) {
@@ -312,6 +377,83 @@ export function toCubOperation(pair) {
         });
     }
     return [name, data];
+}
+
+const ACCOUNT_FIELDS = {
+    from: true,
+    to: true,
+    seller: true,
+    account: true,
+    issuer: true,
+    registrar: true,
+    referrer: true,
+    fee_paying_account: true,
+    funding_account: true,
+    payer: true,
+    authorizing_account: true,
+    account_to_list: true,
+    account_to_upgrade: true,
+    issue_to_account: true,
+    withdraw_from_account: true,
+    withdraw_to_account: true,
+    witness_account: true,
+    committee_member_account: true,
+    owner: true
+};
+
+/**
+ * Checks the JSON shape CubWallet's serializer accepts. The real extension
+ * throws these messages inside buildTransaction, before the approval window.
+ */
+export function assertCubSignParams(operations) {
+    if (!Array.isArray(operations) || operations.length === 0) {
+        throw new Error("operations 不能为空");
+    }
+    operations.forEach(op => {
+        if (
+            !Array.isArray(op) ||
+            op.length !== 2 ||
+            !op[1] ||
+            typeof op[1] !== "object"
+        ) {
+            throw new Error("operation must be [type, data]");
+        }
+        assertCubValue(op[1]);
+    });
+    return operations;
+}
+
+function assertCubValue(value, key) {
+    if (
+        value == null ||
+        typeof value === "string" ||
+        typeof value === "boolean"
+    ) {
+        return;
+    }
+    if (typeof value === "number") {
+        if (ACCOUNT_FIELDS[key])
+            throw new Error("invalid account id: " + value);
+        if (key === "asset_id") throw new Error("invalid asset id: " + value);
+        if (
+            key === "expiration" ||
+            key === "expiration_time" ||
+            key === "new_expiration"
+        ) {
+            throw new Error("invalid time " + value);
+        }
+        return;
+    }
+    if (isLong(value)) throw new Error("invalid integer " + (key || ""));
+    if (Array.isArray(value)) {
+        value.forEach(item => assertCubValue(item, key));
+        return;
+    }
+    if (typeof value === "object") {
+        Object.keys(value).forEach(child =>
+            assertCubValue(value[child], child)
+        );
+    }
 }
 
 export function operationsFromTransaction(tr) {
@@ -397,8 +539,10 @@ export function createMockProvider(handlers) {
                     args.params && args.params.operations
                         ? args.params.operations
                         : [];
-                if (!operations.length) {
-                    return Promise.reject(new Error("operations 不能为空"));
+                try {
+                    assertCubSignParams(operations);
+                } catch (error) {
+                    return Promise.reject(error);
                 }
                 return Promise.resolve({
                     txid:
