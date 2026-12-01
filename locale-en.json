@@ -2318,7 +2318,9 @@
         "wallet_required_text": "In order to restore a backup you will need to switch to a local wallet first, do so by clicking the button below",
         "wallet_text": "Control the details of your local wallet.",
         "wallets": "Wallets",
-        "yes": "Yes"
+        "yes": "Yes",
+        "cubwallet": "CubWallet",
+        "cubwallet_text": "Connect CubWallet to choose the account that signs transactions. Keys are not stored in this browser."
     },
     "showcases": {
         "barter": {
@@ -3120,5 +3122,25 @@
         "wif_associated_accounts": "Associated Account(s): ",
         "wif_import_error": "Please enter a valid WIF",
         "wif_length_error": "Incorrect input length"
+    },
+    "cubwallet": {
+        "title": "CubWallet",
+        "connect": "Connect CubWallet",
+        "disconnect": "Disconnect",
+        "connecting": "Waiting for CubWallet…",
+        "intro": "This wallet uses the CubWallet browser extension (小熊钱包) to connect an account and to sign or broadcast transactions. Private keys stay in the extension.",
+        "not_detected": "CubWallet was not detected. Install the extension, then reload this page. It is injected only on https pages and on http://localhost.",
+        "install": "Install CubWallet",
+        "docs": "CubWallet developer docs",
+        "connected": "CubWallet is connected.",
+        "locked": "CubWallet is locked. Unlock it in the extension, then connect again.",
+        "ready": "CubWallet is installed. Connect an account to sign transactions.",
+        "active_account": "Active account",
+        "create_in_extension": "New accounts are created or imported inside CubWallet. This page cannot register an account or see your keys. After the account exists in the extension, connect it here.",
+        "watch_only": "A watch-only account can be connected, but CubWallet cannot sign with it. Watched accounts in this app stay read-only.",
+        "chain_mismatch": "CubWallet is on %(network)s, which does not match this app's API node. Switch the network in CubWallet, or pick a matching node in Settings.",
+        "confirm_hint": "After you confirm here, CubWallet will ask you to approve the transaction. It signs and broadcasts it. This page never sees the private key.",
+        "memo_unavailable": "This memo is encrypted. CubWallet does not give this page the memo key, so the text is visible in CubWallet only.",
+        "sign_message_unsupported": "CubWallet does not support message signing. You can still verify a signature on this page."
     }
 }
