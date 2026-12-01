@@ -3141,6 +3141,10 @@
         "chain_mismatch": "CubWallet is on %(network)s, which does not match this app's API node. Switch the network in CubWallet, or pick a matching node in Settings.",
         "confirm_hint": "After you confirm here, CubWallet will ask you to approve the transaction. It signs and broadcasts it. This page never sees the private key.",
         "memo_unavailable": "This memo is encrypted. CubWallet does not give this page the memo key, so the text is visible in CubWallet only.",
-        "sign_message_unsupported": "CubWallet does not support message signing. You can still verify a signature on this page."
+        "sign_message_unsupported": "CubWallet does not support message signing. You can still verify a signature on this page.",
+        "confirm_in_wallet": "Please confirm in CubWallet",
+        "broadcast_success": "Transaction sent",
+        "broadcast_failed": "CubWallet could not send the transaction",
+        "confirm_dismissed": "Not sent"
     }
 }

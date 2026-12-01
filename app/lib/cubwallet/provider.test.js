@@ -6,6 +6,7 @@ import {
     attachBroadcast,
     createMockProvider,
     isCubWalletProvider,
+    isUserCancellation,
     memoForWallet,
     operationsFromTransaction,
     signAndBroadcast,
@@ -236,6 +237,22 @@ describe("cubwallet provider", function() {
             .catch(error => {
                 assert.ok(error.message.indexOf("不支持的方法") === 0);
             });
+    });
+
+    it("treats extension rejection and timeout as a cancellation", function() {
+        assert.strictEqual(
+            isUserCancellation(new Error("用户拒绝了请求")),
+            true
+        );
+        assert.strictEqual(
+            isUserCancellation(new Error("用户关闭了确认窗口")),
+            true
+        );
+        assert.strictEqual(isUserCancellation(new Error("请求超时")), true);
+        assert.strictEqual(
+            isUserCancellation(new Error("invalid account id: 100")),
+            false
+        );
     });
 
     it("forwards lock, unlock and chainChanged", function() {

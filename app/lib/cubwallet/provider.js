@@ -456,6 +456,19 @@ function assertCubValue(value, key) {
     }
 }
 
+const USER_CANCEL_MESSAGES = [
+    "用户拒绝了请求",
+    "用户关闭了确认窗口",
+    "请求超时"
+];
+
+/** True when the extension closed the approval without signing. */
+export function isUserCancellation(error) {
+    const message =
+        error && error.message ? String(error.message) : String(error || "");
+    return USER_CANCEL_MESSAGES.some(item => message.indexOf(item) !== -1);
+}
+
 export function operationsFromTransaction(tr) {
     const source = tr && tr.operations ? tr.operations : tr;
     if (!Array.isArray(source) || !source.length) {
