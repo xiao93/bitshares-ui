@@ -3139,6 +3139,10 @@
         "chain_mismatch": "小熊钱包当前网络是 %(network)s，与本应用的 API 节点不一致。请在小熊钱包中切换网络，或在设置里选择对应节点。",
         "confirm_hint": "在这里确认后，小熊钱包会再请你批准这笔交易。签名和广播都在扩展中完成，本页面看不到私钥。",
         "memo_unavailable": "这条备注已加密。小熊钱包不会把备注私钥交给网页，备注内容只能在小熊钱包里查看。",
-        "sign_message_unsupported": "小熊钱包不支持消息签名。你仍可以在本页验证已有签名。"
+        "sign_message_unsupported": "小熊钱包不支持消息签名。你仍可以在本页验证已有签名。",
+        "confirm_in_wallet": "请在小熊钱包中确认",
+        "broadcast_success": "交易已发送",
+        "broadcast_failed": "小熊钱包未能发送这笔交易",
+        "confirm_dismissed": "未发送"
     }
 }

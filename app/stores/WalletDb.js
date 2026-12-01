@@ -20,6 +20,26 @@ import * as cubwallet from "cubwallet/provider";
 
 let aes_private = null;
 let _passwordKey = null;
+
+const CUBWALLET_NOTICE_KEY = "cubwallet-sign";
+
+function reportCubWalletResult(error) {
+    const text = error && error.message ? error.message : String(error || "");
+    if (cubwallet.isUserCancellation(error)) {
+        Notification.info({
+            message: counterpart.translate("cubwallet.confirm_dismissed"),
+            description: text,
+            duration: 4
+        });
+    } else {
+        Notification.error({
+            message: counterpart.translate("cubwallet.broadcast_failed"),
+            description: text,
+            duration: 6
+        });
+    }
+    TransactionConfirmActions.error(text);
+}
 // let transaction;
 
 let TRACE = false;
@@ -168,20 +188,40 @@ class WalletDb extends BaseStore {
             })
             .then(provider => {
                 const operations = cubwallet.operationsFromTransaction(tr);
-                if (broadcast && this.confirm_transactions) {
-                    cubwallet.attachBroadcast(tr, operations, provider);
-                    return new Promise((resolve, reject) => {
-                        TransactionConfirmActions.confirm(tr, resolve, reject);
-                    });
-                }
-                if (broadcast) {
+                if (!broadcast) {
                     return cubwallet
-                        .signAndBroadcast(provider, operations)
-                        .then(cubwallet.toBroadcastResult);
+                        .signTransaction(provider, operations)
+                        .then(result => result.signed_transaction);
                 }
+                // The extension opens its own approval window. Do not show
+                // TransactionConfirm; that modal was a second confirmation.
+                Notification.info({
+                    message: counterpart.translate(
+                        "cubwallet.confirm_in_wallet"
+                    ),
+                    key: CUBWALLET_NOTICE_KEY,
+                    duration: 0
+                });
                 return cubwallet
-                    .signTransaction(provider, operations)
-                    .then(result => result.signed_transaction);
+                    .signAndBroadcast(provider, operations)
+                    .then(result => {
+                        Notification.close(CUBWALLET_NOTICE_KEY);
+                        const broadcasted = cubwallet.toBroadcastResult(result);
+                        Notification.success({
+                            message: counterpart.translate(
+                                "cubwallet.broadcast_success"
+                            ),
+                            description: broadcasted[0].id || "",
+                            duration: 4
+                        });
+                        TransactionConfirmActions.wasIncluded(broadcasted);
+                        return broadcasted;
+                    });
+            })
+            .catch(error => {
+                Notification.close(CUBWALLET_NOTICE_KEY);
+                if (broadcast) reportCubWalletResult(error);
+                throw error;
             });
     }
 
