@@ -150,27 +150,23 @@ class MenuDataStructure {
             login: state => ({
                 target: state.clickHandlers.toggleLock,
                 icon: "power",
-                text: state.locked
-                    ? "header.lock_short"
-                    : "header.unlock_short",
+                text: state.cubConnected
+                    ? "cubwallet.disconnect"
+                    : "cubwallet.connect",
                 inDropdownBehavior: MenuItemType.Always
             }),
             divider: state => ({
                 inDropdownBehavior: MenuItemType.Divider
             }),
             create_account: state => ({
-                includePattern: state.passwordLogin
-                    ? "/create-account/password"
-                    : "/create-account/wallet",
-                target: state.passwordLogin
-                    ? "/create-account/password"
-                    : "/create-account/wallet",
+                includePattern: "/create-account",
+                target: "/create-account",
                 icon: {
                     name: "create_account",
                     title: "icons.user.create_account"
                 },
-                text: "header.create_account",
-                hidden: !!state.passwordLogin,
+                text: "cubwallet.connect",
+                hidden: !!state.cubConnected,
                 inDropdownBehavior: MenuItemType.Always
             }),
             dashboard: state => ({
@@ -303,8 +299,8 @@ class MenuDataStructure {
                 text: "settings.general"
             }),
             settings_wallet: state => ({
-                target: "/settings/wallet",
-                hidden: state.passwordLogin
+                target: "/settings/cubwallet",
+                text: "settings.cubwallet"
             }),
             settings_accounts: state => ({
                 target: "/settings/accounts",
@@ -313,17 +309,17 @@ class MenuDataStructure {
             settings_password: state => ({
                 target: "/settings/password",
                 text: "settings.password",
-                hidden: state.passwordLogin
+                hidden: true
             }),
             settings_backup: state => ({
                 target: "/settings/backup",
                 text: "settings.backup",
-                hidden: state.passwordLogin
+                hidden: true
             }),
             settings_restore: state => ({
                 target: "/settings/restore",
                 text: "settings.restore",
-                hidden: state.passwordLogin
+                hidden: true
             }),
             settings_access: state => ({
                 target: "/settings/access",

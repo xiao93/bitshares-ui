@@ -2,6 +2,7 @@ import alt from "alt-instance";
 import WalletUnlockActions from "actions/WalletUnlockActions";
 import SettingsActions from "actions/SettingsActions";
 import WalletDb from "stores/WalletDb";
+import CubWalletStore from "stores/CubWalletStore";
 import ls from "common/localStorage";
 import {
     setLocalStorageType,
@@ -44,35 +45,35 @@ class WalletUnlockStore {
         // }
     }
 
-    onUnlock({resolve, reject}) {
-        //DEBUG console.log('... onUnlock setState', WalletDb.isLocked())
-        //
-        this._setLockTimeout();
-        if (!WalletDb.isLocked()) {
-            this.setState({locked: false});
-            resolve();
-            return;
-        }
-
-        this.setState({resolve, reject, locked: WalletDb.isLocked()});
+    /**
+     * Local password unlock is retired. CubWallet holds the keys, so this
+     * resolves immediately and does not open the password modal.
+     */
+    onUnlock({resolve}) {
+        this.setState({
+            locked: this._isSessionLocked(),
+            resolve: null,
+            reject: null
+        });
+        resolve();
     }
 
     onLock({resolve}) {
-        //DEBUG console.log('... WalletUnlockStore\tprogramatic lock', WalletDb.isLocked())
-        if (WalletDb.isLocked()) {
-            resolve();
-            return;
-        }
         WalletDb.onLock();
         this.setState({
             resolve: null,
             reject: null,
-            locked: WalletDb.isLocked()
+            locked: true
         });
         if (!this.state.rememberMe && !isPersistantType()) {
             setLocalStorageType("persistant");
         }
-        resolve();
+        if (resolve) resolve();
+    }
+
+    _isSessionLocked() {
+        const cub = CubWalletStore.getState();
+        return !(cub.accounts && cub.accounts.length) || cub.extensionLocked;
     }
 
     onCancel() {
@@ -82,7 +83,7 @@ class WalletUnlockStore {
     }
 
     onChange() {
-        this.setState({locked: WalletDb.isLocked()});
+        this.setState({locked: this._isSessionLocked()});
     }
 
     onChangeSetting(payload) {

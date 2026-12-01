@@ -2,18 +2,11 @@ import React from "react";
 import {connect} from "alt-react";
 import counterpart from "counterpart";
 import AccountStore from "stores/AccountStore";
-import {Link} from "react-router-dom";
-import Translate from "react-translate-component";
-import TranslateWithLinks from "./Utility/TranslateWithLinks";
 import {isIncognito} from "feature_detect";
-import SettingsActions from "actions/SettingsActions";
-import WalletUnlockActions from "actions/WalletUnlockActions";
 import SettingsStore from "stores/SettingsStore";
 import IntlActions from "actions/IntlActions";
-import CreateAccount from "./Account/CreateAccount";
-import CreateAccountPassword from "./Account/CreateAccountPassword";
-import {Route} from "react-router-dom";
-import {getWalletName, getLogo, getAllowedLogins} from "branding";
+import CubWalletConnect from "./Login/CubWalletConnect";
+import {getLogo} from "branding";
 import {Select, Row, Col, Icon} from "bitshares-ui-style-guide";
 var logo = getLogo();
 
@@ -70,10 +63,6 @@ class LoginSelector extends React.Component {
         this.unmounted = true;
     }
 
-    onSelect(route) {
-        this.props.history.push("/create-account/" + route);
-    }
-
     handleLanguageSelect(locale) {
         IntlActions.switchLocale(locale);
         this.setState({
@@ -119,24 +108,6 @@ class LoginSelector extends React.Component {
                         </div>
 
                         <div>
-                            <Translate
-                                content="header.create_account"
-                                component="h4"
-                            />
-                        </div>
-
-                        <div>
-                            <Translate
-                                content="account.intro_text_title"
-                                component="h4"
-                                wallet_name={getWalletName()}
-                            />
-                            <Translate
-                                unsafe
-                                content="account.intro_text_1"
-                                component="p"
-                            />
-
                             <div className="shrink text-center">
                                 <div className="grp-menu-item overflow-visible account-drop-down">
                                     <div
@@ -160,83 +131,7 @@ class LoginSelector extends React.Component {
                             </div>
                         </div>
 
-                        <div className="grid-block account-login-options">
-                            <Link
-                                id="account_login_button"
-                                to={
-                                    getAllowedLogins().includes("password")
-                                        ? "/create-account/password"
-                                        : "/create-account/wallet"
-                                }
-                                className="button primary"
-                                data-intro={translator.translate(
-                                    "walkthrough.create_cloud_wallet"
-                                )}
-                            >
-                                <Translate content="header.create_account" />
-                            </Link>
-
-                            <span
-                                className="button hollow primary"
-                                onClick={() => {
-                                    SettingsActions.changeSetting.defer({
-                                        setting: "passwordLogin",
-                                        value: true
-                                    });
-                                    WalletUnlockActions.unlock().catch(
-                                        () => {}
-                                    );
-                                }}
-                            >
-                                <Translate content="header.unlock_short" />
-                            </span>
-                        </div>
-
-                        {getAllowedLogins().includes("wallet") && (
-                            <div className="additional-account-options">
-                                <h5 style={{textAlign: "center"}}>
-                                    <TranslateWithLinks
-                                        string="account.optional.formatter"
-                                        keys={[
-                                            {
-                                                type: "link",
-                                                value: "/wallet/backup/restore",
-                                                translation:
-                                                    "account.optional.restore_link",
-                                                dataIntro: translator.translate(
-                                                    "walkthrough.restore_account"
-                                                ),
-                                                arg: "restore_link"
-                                            },
-                                            {
-                                                type: "link",
-                                                value: "/create-account/wallet",
-                                                translation:
-                                                    "account.optional.restore_form",
-                                                dataIntro: translator.translate(
-                                                    "walkthrough.create_local_wallet"
-                                                ),
-                                                arg: "restore_form"
-                                            }
-                                        ]}
-                                    />
-                                </h5>
-                            </div>
-                        )}
-                        {getAllowedLogins().includes("wallet") && (
-                            <Route
-                                path="/create-account/wallet"
-                                exact
-                                component={CreateAccount}
-                            />
-                        )}
-                        {getAllowedLogins().includes("password") && (
-                            <Route
-                                path="/create-account/password"
-                                exact
-                                component={CreateAccountPassword}
-                            />
-                        )}
+                        <CubWalletConnect />
                     </div>
                 </div>
             </div>

@@ -11,9 +11,9 @@ import DepositModal from "../Modal/DepositModal";
 import GatewayStore from "stores/GatewayStore";
 import Icon from "../Icon/Icon";
 import counterpart from "counterpart";
-import WalletDb from "stores/WalletDb";
 import WalletUnlockStore from "stores/WalletUnlockStore";
-import WalletUnlockActions from "actions/WalletUnlockActions";
+import CubWalletStore from "stores/CubWalletStore";
+import CubWalletActions from "actions/CubWalletActions";
 import WalletManagerStore from "stores/WalletManagerStore";
 import cnames from "classnames";
 import TotalBalanceValue from "../Utility/TotalBalanceValue";
@@ -27,7 +27,6 @@ import DropDownMenu from "./HeaderDropdown";
 import {withRouter} from "react-router-dom";
 import {Notification} from "bitshares-ui-style-guide";
 import AccountBrowsingMode from "../Account/AccountBrowsingMode";
-import {setLocalStorageType, isPersistantType} from "lib/common/localStorage";
 import HeaderMenuItem from "./HeaderMenuItem";
 import DividerMenuItem from "./DividerMenuItem";
 import MenuItemType from "./MenuItemType";
@@ -187,21 +186,15 @@ class Header extends React.Component {
 
     _toggleLock(e) {
         e.preventDefault();
-        if (WalletDb.isLocked()) {
-            WalletUnlockActions.unlock()
-                .then(() => {
-                    AccountActions.tryToSetCurrentAccount();
-                })
-                .catch(() => {});
+        const cub = CubWalletStore.getState();
+        const connected =
+            cub.accounts && cub.accounts.length > 0 && !cub.extensionLocked;
+        if (connected) {
+            CubWalletActions.disconnect();
+        } else if (cub.available) {
+            CubWalletActions.connect();
         } else {
-            WalletUnlockActions.lock();
-            if (!WalletUnlockStore.getState().rememberMe) {
-                if (!isPersistantType()) {
-                    setLocalStorageType("persistant");
-                }
-                AccountActions.setPasswordAccount(null);
-                AccountStore.tryToSetCurrentAccount();
-            }
+            this.props.history.push("/create-account");
         }
         this._closeDropdown();
         this._closeAccountNotifications();
@@ -280,9 +273,11 @@ class Header extends React.Component {
     _toggleAccountDropdownMenu() {
         // prevent state toggling if user cannot have multiple accounts
 
-        const hasLocalWallet = !!WalletDb.getWallet();
+        const cub = CubWalletStore.getState();
+        const cubConnected =
+            cub.accounts && cub.accounts.length > 0 && !cub.extensionLocked;
 
-        if (!hasLocalWallet) return false;
+        if (!cubConnected) return false;
         this._closeAccountNotifications();
         this.setState({
             accountsListDropdownActive: !this.state.accountsListDropdownActive
@@ -487,13 +482,16 @@ class Header extends React.Component {
                 title="icons.hamburger"
             />
         );
-        const hasLocalWallet = !!WalletDb.getWallet();
+        const cub = CubWalletStore.getState();
+        const cubConnected =
+            cub.accounts && cub.accounts.length > 0 && !cub.extensionLocked;
 
         let clickHandlers = {};
 
         let renderingProps = {
             currentAccount: currentAccount,
             tradeUrl: tradeUrl,
+            cubConnected: cubConnected,
 
             createAccountLink: createAccountLink
         };
@@ -626,7 +624,7 @@ class Header extends React.Component {
                         {walletBalance}
                     </div>
 
-                    {hasLocalWallet && (
+                    {cubConnected && (
                         <ul
                             className="dropdown header-menu local-wallet-menu"
                             style={{
@@ -670,11 +668,11 @@ class Header extends React.Component {
                             <Icon
                                 className="lock-unlock"
                                 size="2x"
-                                name={this.props.locked ? "locked" : "unlocked"}
+                                name={cubConnected ? "unlocked" : "locked"}
                                 title={
-                                    this.props.locked
-                                        ? "icons.locked.common"
-                                        : "icons.unlocked.common"
+                                    cubConnected
+                                        ? "cubwallet.disconnect"
+                                        : "cubwallet.connect"
                                 }
                             />
                         </span>
@@ -696,6 +694,7 @@ class Header extends React.Component {
                             maxHeight={maxHeight}
                             locked={this.props.locked}
                             active={active}
+                            cubConnected={cubConnected}
                             passwordLogin={passwordLogin}
                             onNavigate={this._onNavigate.bind(this)}
                             isMyAccount={isMyAccount}
@@ -752,7 +751,8 @@ Header = connect(
                 WalletUnlockStore,
                 WalletManagerStore,
                 SettingsStore,
-                GatewayStore
+                GatewayStore,
+                CubWalletStore
             ];
         },
         getProps() {

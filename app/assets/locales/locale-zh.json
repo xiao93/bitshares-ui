@@ -2318,7 +2318,9 @@
         "wallet_required_text": "你需要切换到钱包模式才能恢复旧的备份钱包文件，点击下方按钮继续。",
         "wallet_text": "管理本地钱包。",
         "wallets": "钱包管理",
-        "yes": "是"
+        "yes": "是",
+        "cubwallet": "小熊钱包",
+        "cubwallet_text": "连接小熊钱包以选择签名账户。私钥不会保存在这个浏览器页面里。"
     },
     "showcases": {
         "barter": {
@@ -3118,5 +3120,25 @@
         "wif_associated_accounts": "关联账户(s)：",
         "wif_import_error": "请输入有效的WIF-钱包导入格式",
         "wif_length_error": "输入长度不正确"
+    },
+    "cubwallet": {
+        "title": "小熊钱包",
+        "connect": "连接小熊钱包",
+        "disconnect": "断开连接",
+        "connecting": "正在等待小熊钱包…",
+        "intro": "本钱包通过小熊钱包（CubWallet）浏览器扩展连接账户，并完成交易签名与广播。私钥只保存在扩展中。",
+        "not_detected": "没有检测到小熊钱包。请先安装扩展，然后刷新本页。扩展只注入 https 页面以及 http://localhost。",
+        "install": "安装小熊钱包",
+        "docs": "小熊钱包开发文档",
+        "connected": "已连接小熊钱包。",
+        "locked": "小熊钱包已锁定。请在扩展中解锁，然后重新连接。",
+        "ready": "已安装小熊钱包。连接账户后即可签名。",
+        "active_account": "当前账户",
+        "create_in_extension": "新账户请在小熊钱包扩展里创建或导入。本页面不能注册账户，也看不到私钥。账户在扩展中准备好之后，回到这里连接。",
+        "watch_only": "观察账户可以连接，但小熊钱包不能用它签名。本应用里的关注账户仍然只读。",
+        "chain_mismatch": "小熊钱包当前网络是 %(network)s，与本应用的 API 节点不一致。请在小熊钱包中切换网络，或在设置里选择对应节点。",
+        "confirm_hint": "在这里确认后，小熊钱包会再请你批准这笔交易。签名和广播都在扩展中完成，本页面看不到私钥。",
+        "memo_unavailable": "这条备注已加密。小熊钱包不会把备注私钥交给网页，备注内容只能在小熊钱包里查看。",
+        "sign_message_unsupported": "小熊钱包不支持消息签名。你仍可以在本页验证已有签名。"
     }
 }

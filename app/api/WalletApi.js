@@ -4,6 +4,7 @@ import {
     TransactionHelper
 } from "bitsharesjs";
 import ApplicationApi from "./ApplicationApi";
+import WalletDb from "stores/WalletDb";
 
 const WalletApi = {
     new_transaction() {

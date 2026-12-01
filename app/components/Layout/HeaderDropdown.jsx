@@ -58,6 +58,7 @@ export default class DropDownMenu extends React.Component {
             locked,
             active,
             passwordLogin,
+            cubConnected,
             isMyAccount,
             showAccountLinks,
             tradeUrl,
@@ -89,7 +90,8 @@ export default class DropDownMenu extends React.Component {
             showAccountLinks: showAccountLinks,
             tradeUrl: tradeUrl,
             enableDepositWithdraw: enableDepositWithdraw,
-            passwordLogin: passwordLogin
+            passwordLogin: passwordLogin,
+            cubConnected: cubConnected
         };
 
         let menuDataStructure = MenuDataStructure.getData(

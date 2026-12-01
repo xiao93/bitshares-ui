@@ -35,7 +35,8 @@ class AccountStore extends BaseStore {
             onRemoveStarAccount: AccountActions.removeStarAccount,
             onAddAccountContact: AccountActions.addAccountContact,
             onRemoveAccountContact: AccountActions.removeAccountContact,
-            onToggleHideAccount: AccountActions.toggleHideAccount
+            onToggleHideAccount: AccountActions.toggleHideAccount,
+            onSetCubAccounts: AccountActions.setCubAccounts
             // onNewPrivateKeys: [ PrivateKeyActions.loadDbData, PrivateKeyActions.addKey ]
         });
 
@@ -67,7 +68,9 @@ class AccountStore extends BaseStore {
             accountContacts: Immutable.Set(),
             linkedAccounts: Immutable.Set(), // linkedAccounts are accounts for which the user controls the private keys, which are stored in a db with the wallet and automatically loaded every time the app starts
             referralAccount,
-            passwordLogin: storedSettings.passwordLogin
+            passwordLogin: storedSettings.passwordLogin,
+            cubAccountNames: Immutable.Set(),
+            cubAccountIds: Immutable.Set()
         };
 
         this.getMyAccounts = this.getMyAccounts.bind(this);
@@ -192,6 +195,8 @@ class AccountStore extends BaseStore {
             accountsLoaded: false,
             refsLoaded: false,
             currentAccount: null,
+            cubAccountNames: Immutable.Set(),
+            cubAccountIds: Immutable.Set(),
             referralAccount: ss.get("referralAccount", ""),
             passwordAccount: ss.get(
                 this._getStorageKey("passwordAccount", {wallet_name}),
@@ -310,18 +315,12 @@ class AccountStore extends BaseStore {
                                     )
                                 ) {
                                     myActiveAccounts.add(a.get("name"));
-                                } else if (!!a && !this.isMyAccount(a)) {
-                                    // Remove accounts not owned by the user from the linked_accounts db
-                                    this._unlinkAccount(a.get("name"));
                                 }
                             });
-                            let immutableAccounts = myActiveAccounts.asImmutable();
-                            if (
-                                this.state.myActiveAccounts !==
-                                immutableAccounts
-                            ) {
+                            let owned = this._ownedAccounts();
+                            if (this.state.myActiveAccounts !== owned) {
                                 this.setState({
-                                    myActiveAccounts: myActiveAccounts.asImmutable()
+                                    myActiveAccounts: owned
                                 });
                             }
 
@@ -438,6 +437,7 @@ class AccountStore extends BaseStore {
                 !!this.state.passwordAccount ? [this.state.passwordAccount] : []
             );
         }
+        myActiveAccounts = this._ownedAccounts();
         if (myActiveAccounts !== this.state.myActiveAccounts) {
             this.setState({myActiveAccounts});
         }
@@ -446,48 +446,52 @@ class AccountStore extends BaseStore {
         this.addAccountRefsInProgress = false;
     }
 
+    _ownedAccounts() {
+        if (this.state.cubAccountNames && this.state.cubAccountNames.size) {
+            return this.state.cubAccountNames;
+        }
+        return Immutable.Set();
+    }
+
+    _isCubAccount(account) {
+        if (!account || !account.get) return false;
+        const names = this.state.cubAccountNames || Immutable.Set();
+        const ids = this.state.cubAccountIds || Immutable.Set();
+        return names.has(account.get("name")) || ids.has(account.get("id"));
+    }
+
+    onSetCubAccounts(accounts) {
+        const list = accounts || [];
+        const names = Immutable.Set(
+            list.map(account => account && account.name).filter(Boolean)
+        );
+        const ids = Immutable.Set(
+            list.map(account => account && account.id).filter(Boolean)
+        );
+        let current = this.state.currentAccount;
+        if (!names.size) {
+            current = null;
+        } else if (!names.has(current)) {
+            current = names.first();
+        }
+        this.setState({
+            cubAccountNames: names,
+            cubAccountIds: ids,
+            myActiveAccounts: names,
+            currentAccount: current,
+            passwordAccount: names.size ? null : this.state.passwordAccount
+        });
+        ss.set(this._getStorageKey(), current || null);
+        if (names.size) {
+            ss.remove(this._getStorageKey("passwordAccount"));
+        }
+    }
+
     getMyAccounts() {
-        if (!this.state.subbed) {
+        if (!this.state.cubAccountNames || !this.state.cubAccountNames.size) {
             return [];
         }
-
-        let accounts = [];
-        for (let account_name of this.state.myActiveAccounts) {
-            let account = ChainStore.getAccount(account_name);
-            if (account === undefined) {
-                // console.log(account_name, "account undefined");
-                continue;
-            }
-            if (account == null) {
-                console.log(
-                    "WARN: non-chain account name in myActiveAccounts",
-                    account_name
-                );
-                continue;
-            }
-            let auth = this.getMyAuthorityForAccount(account);
-
-            if (auth === undefined) {
-                // console.log(account_name, "auth undefined");
-                continue;
-            }
-
-            if (auth === "full" || auth === "partial") {
-                accounts.push(account_name);
-            }
-        }
-
-        /*
-        * If we're in cloud wallet mode, simply return the current
-        * cloud wallet account
-        */
-        if (this.state.passwordLogin)
-            return !!this.state.passwordAccount
-                ? [this.state.passwordAccount]
-                : [];
-
-        /* In wallet mode, return a sorted list of all the active accounts */
-        return accounts.sort();
+        return this.state.cubAccountNames.toArray().sort();
     }
 
     /**
@@ -496,6 +500,7 @@ class AccountStore extends BaseStore {
     */
     getMyAuthorityForAccount(account, recursion_count = 1) {
         if (!account) return undefined;
+        if (this._isCubAccount(account)) return "full";
 
         let owner_authority = account.get("owner");
         let active_authority = account.get("active");
@@ -597,6 +602,13 @@ class AccountStore extends BaseStore {
     }
 
     tryToSetCurrentAccount() {
+        const cub = this.state.cubAccountNames;
+        if (cub && cub.size) {
+            const current = cub.has(this.state.currentAccount)
+                ? this.state.currentAccount
+                : cub.first();
+            return this.setCurrentAccount(current);
+        }
         const passwordAccountKey = this._getStorageKey("passwordAccount");
         const currentAccountKey = this._getStorageKey("currentAccount");
         if (ss.has(passwordAccountKey)) {
@@ -619,7 +631,10 @@ class AccountStore extends BaseStore {
     }
 
     setCurrentAccount(name) {
-        if (this.state.passwordAccount) name = this.state.passwordAccount;
+        const cub = this.state.cubAccountNames;
+        if (cub && cub.size && !name) {
+            name = cub.first();
+        }
         const key = this._getStorageKey();
         if (!name) {
             name = null;

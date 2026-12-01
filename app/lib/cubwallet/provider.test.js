@@ -1,0 +1,187 @@
+import assert from "assert";
+import {
+    CHAIN_IDS,
+    attachBroadcast,
+    createMockProvider,
+    isCubWalletProvider,
+    memoForWallet,
+    operationsFromTransaction,
+    signAndBroadcast,
+    toBroadcastResult,
+    toCubOperation
+} from "./provider";
+
+describe("cubwallet provider", function() {
+    it("recognizes the injected CubWallet object", function() {
+        assert.strictEqual(isCubWalletProvider(null), false);
+        assert.strictEqual(
+            isCubWalletProvider({isBtsWallet: true, request() {}}),
+            false
+        );
+        assert.strictEqual(
+            isCubWalletProvider({isCubWallet: true, request() {}}),
+            true
+        );
+    });
+
+    it("converts a transfer into CubWallet operations", function() {
+        const ops = operationsFromTransaction({
+            operations: [
+                [
+                    0,
+                    {
+                        fee: {amount: 0, asset_id: "1.3.0"},
+                        from: "1.2.100",
+                        to: "1.2.17",
+                        amount: {amount: 100000, asset_id: "1.3.0"},
+                        memo: "order #123",
+                        extensions: []
+                    }
+                ]
+            ]
+        });
+        assert.deepStrictEqual(ops, [
+            [
+                "transfer",
+                {
+                    fee: {amount: "0", asset_id: "1.3.0"},
+                    from: "1.2.100",
+                    to: "1.2.17",
+                    amount: {amount: "100000", asset_id: "1.3.0"},
+                    memo: "order #123",
+                    extensions: []
+                }
+            ]
+        ]);
+    });
+
+    it("uses serializer toObject output and keeps an encrypted memo", function() {
+        const body = {
+            toObject() {
+                return {
+                    from: "1.2.1",
+                    memo: {
+                        from: "BTS111",
+                        to: "BTS222",
+                        nonce: "1",
+                        message: "abcd"
+                    }
+                };
+            }
+        };
+        const op = toCubOperation([0, body]);
+        assert.strictEqual(op[0], "transfer");
+        assert.strictEqual(op[1].memo.message, "abcd");
+        assert.strictEqual(op[1].memo.from, "BTS111");
+    });
+
+    it("turns a plaintext buffer memo into a string", function() {
+        assert.strictEqual(memoForWallet(Buffer.from("hello")), "hello");
+        assert.strictEqual(memoForWallet({plaintext: "hi"}), "hi");
+    });
+
+    it("normalizes nested proposal operations", function() {
+        const ops = operationsFromTransaction([
+            [
+                "proposal_create",
+                {
+                    fee_paying_account: "1.2.100",
+                    proposed_ops: [
+                        [
+                            "transfer",
+                            {
+                                from: "1.2.100",
+                                to: "1.2.17",
+                                amount: {amount: "1", asset_id: 0}
+                            }
+                        ]
+                    ],
+                    extensions: []
+                }
+            ]
+        ]);
+        assert.strictEqual(ops[0][0], "proposal_create");
+        assert.deepStrictEqual(ops[0][1].proposed_ops[0], [
+            "transfer",
+            {
+                from: "1.2.100",
+                to: "1.2.17",
+                amount: {amount: "1", asset_id: "1.3.0"}
+            }
+        ]);
+    });
+
+    it("signs and broadcasts through the mock provider", function() {
+        const provider = createMockProvider();
+        const operations = [
+            [
+                "transfer",
+                {
+                    from: "1.2.0",
+                    to: "1.2.17",
+                    amount: {amount: "1", asset_id: "1.3.0"},
+                    extensions: []
+                }
+            ]
+        ];
+        return provider
+            .request({method: "bts_chainId"})
+            .then(chain => {
+                assert.strictEqual(chain.chainId, CHAIN_IDS.mainnet);
+                assert.strictEqual(chain.network, "mainnet");
+                return provider.request({method: "bts_requestAccounts"});
+            })
+            .then(accounts => {
+                assert.strictEqual(accounts[0].name, "committee-account");
+                return signAndBroadcast(provider, operations);
+            })
+            .then(result => {
+                assert.strictEqual(result.broadcasted, true);
+                const broadcast = toBroadcastResult(result);
+                assert.strictEqual(broadcast[0].id, result.txid);
+                const tr = {operations};
+                let callback = false;
+                attachBroadcast(tr, operations, provider);
+                return tr
+                    .broadcast(() => {
+                        callback = true;
+                    })
+                    .then(res => {
+                        assert.strictEqual(callback, true);
+                        assert.strictEqual(res[0].id, result.txid);
+                        assert.strictEqual(res[0].broadcasted, true);
+                    });
+            });
+    });
+
+    it("rejects an empty operation list and an unknown method", function() {
+        const provider = createMockProvider();
+        return signAndBroadcast(provider, [])
+            .then(() => {
+                throw new Error("expected rejection");
+            })
+            .catch(error => {
+                assert.strictEqual(error.message, "operations 不能为空");
+                return provider.request({method: "bts_signMessage"});
+            })
+            .then(() => {
+                throw new Error("expected rejection");
+            })
+            .catch(error => {
+                assert.ok(error.message.indexOf("不支持的方法") === 0);
+            });
+    });
+
+    it("forwards lock, unlock and chainChanged", function() {
+        const provider = createMockProvider();
+        const seen = [];
+        provider.on("lock", () => seen.push("lock"));
+        provider.on("chainChanged", data => seen.push(data.network));
+        provider.emit("lock");
+        provider.emit("chainChanged", {
+            chainId: CHAIN_IDS.testnet,
+            network: "testnet"
+        });
+        assert.deepStrictEqual(seen, ["lock", "testnet"]);
+    });
+});
