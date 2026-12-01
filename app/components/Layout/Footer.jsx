@@ -782,7 +782,6 @@ Footer = BindToChainState(Footer);
 
 class AltFooter extends Component {
     render() {
-        var wallet = WalletDb.getWallet();
         return (
             <AltContainer
                 stores={[
@@ -808,10 +807,7 @@ class AltFooter extends Component {
                             "activeNode"
                         );
                     },
-                    backup_recommended: () =>
-                        wallet &&
-                        (!wallet.backup_date ||
-                            CachedPropertyStore.get("backup_recommended")),
+                    backup_recommended: () => false,
                     rpc_connection_status: () =>
                         BlockchainStore.getState().rpc_connection_status
                 }}

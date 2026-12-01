@@ -10,7 +10,6 @@ import Header from "components/Layout/Header";
 import ReactTooltip from "react-tooltip";
 import NotificationSystem from "react-notification-system";
 import TransactionConfirm from "./components/Blockchain/TransactionConfirm";
-import WalletUnlockModal from "./components/Wallet/WalletUnlockModal";
 import BrowserSupportModal from "./components/Modal/BrowserSupportModal";
 import Footer from "./components/Layout/Footer";
 import Deprecate from "./Deprecate";
@@ -104,18 +103,6 @@ const DashboardPage = Loadable({
     loading: LoadingIndicator
 });
 
-const WalletManager = Loadable({
-    loader: () =>
-        import(/* webpackChunkName: "wallet" */ "./components/Wallet/WalletManager"),
-    loading: LoadingIndicator
-});
-
-const ExistingAccount = Loadable({
-    loader: () =>
-        import(/* webpackChunkName: "existing-account" */ "./components/Wallet/ExistingAccount"),
-    loading: LoadingIndicator
-});
-
 const CreateWorker = Loadable({
     loader: () =>
         import(/* webpackChunkName: "create-worker" */ "./components/Account/CreateWorker"),
@@ -153,11 +140,6 @@ const QuickTrade = Loadable({
 });
 
 import LoginSelector from "./components/LoginSelector";
-import Login from "./components/Login/Login";
-import RegistrationSelector from "./components/Registration/RegistrationSelector";
-import WalletRegistration from "./components/Registration/WalletRegistration";
-import AccountRegistration from "./components/Registration/AccountRegistration";
-import {CreateWalletFromBrainkey} from "./components/Wallet/WalletCreate";
 import ShowcaseGrid from "./components/Showcases/ShowcaseGrid";
 import PriceAlertNotifications from "./components/PriceAlertNotifications";
 import GatewaySelectorModal from "./components/Gateways/GatewaySelectorModal";
@@ -483,21 +465,13 @@ class App extends React.Component {
                                     path="/create-account"
                                     component={LoginSelector}
                                 />
-                                <Route path="/login" component={Login} />
                                 <Route
-                                    path="/registration"
-                                    exact
-                                    component={RegistrationSelector}
+                                    path="/login"
+                                    component={LoginSelector}
                                 />
-                                <Route
-                                    path="/registration/local"
-                                    exact
-                                    component={WalletRegistration}
-                                />
-                                <Route
-                                    path="/registration/cloud"
-                                    exact
-                                    component={AccountRegistration}
+                                <Redirect
+                                    from="/registration"
+                                    to="/create-account"
                                 />
                                 <Route path="/news" exact component={News} />
                                 <Redirect
@@ -539,18 +513,14 @@ class App extends React.Component {
                                     component={ShowcaseGrid}
                                 />
 
-                                {/* Wallet backup/restore routes */}
-                                <Route
-                                    path="/wallet"
-                                    component={WalletManager}
+                                <Redirect from="/wallet" to="/create-account" />
+                                <Redirect
+                                    from="/create-wallet-brainkey"
+                                    to="/create-account"
                                 />
-                                <Route
-                                    path="/create-wallet-brainkey"
-                                    component={CreateWalletFromBrainkey}
-                                />
-                                <Route
-                                    path="/existing-account"
-                                    component={ExistingAccount}
+                                <Redirect
+                                    from="/existing-account"
+                                    to="/create-account"
                                 />
 
                                 <Route
@@ -637,7 +607,6 @@ class App extends React.Component {
                         <TransactionConfirm />
                         <BrowserNotifications />
                         <PriceAlertNotifications />
-                        <WalletUnlockModal />
                         <BrowserSupportModal
                             visible={this.state.isBrowserSupportModalVisible}
                             hideModal={this.hideBrowserSupportModal}

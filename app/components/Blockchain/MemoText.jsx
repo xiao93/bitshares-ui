@@ -1,8 +1,6 @@
 import React from "react";
 import PrivateKeyStore from "stores/PrivateKeyStore";
-import WalletUnlockActions from "actions/WalletUnlockActions";
 import counterpart from "counterpart";
-import Icon from "../Icon/Icon";
 import {connect} from "alt-react";
 import WalletUnlockStore from "stores/WalletUnlockStore";
 import utils from "common/utils";
@@ -26,32 +24,20 @@ class MemoText extends React.Component {
         ReactTooltip.rebuild();
     }
 
-    _toggleLock(e) {
-        e.preventDefault();
-        WalletUnlockActions.unlock()
-            .then(() => {
-                ReactTooltip.rebuild();
-            })
-            .catch(() => {});
-    }
-
     render() {
         let {memo, fullLength} = this.props;
         if (!memo) {
             return null;
         }
 
-        let {text, isMine} = PrivateKeyStore.decodeMemo(memo);
+        let {text} = PrivateKeyStore.decodeMemo(memo);
 
-        if (!text && isMine) {
+        if (!text) {
             return (
                 <div className="memo">
                     <span>
-                        {counterpart.translate("transfer.memo_unlock")}{" "}
+                        {counterpart.translate("cubwallet.memo_unavailable")}
                     </span>
-                    <a onClick={this._toggleLock.bind(this)}>
-                        <Icon name="locked" title="icons.locked.action" />
-                    </a>
                 </div>
             );
         }

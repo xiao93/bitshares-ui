@@ -1,11 +1,10 @@
 import WalletUnlockActions from "actions/WalletUnlockActions";
 
 import WalletDb from "stores/WalletDb";
+import {memoForWallet} from "cubwallet/provider";
 import {
-    Aes,
     ChainValidation,
     TransactionBuilder,
-    TransactionHelper,
     FetchChain,
     ChainStore,
     ChainTypes
@@ -146,35 +145,12 @@ const ApplicationApi = {
                     chain_propose_account = chain_memo_sender;
                 }
 
-                let memo_object;
-                if (memo) {
-                    let memo_sender = this._get_memo_keys(
-                        chain_memo_sender,
-                        encrypt_memo
-                    );
-                    let memo_to = this._get_memo_keys(chain_to, false);
-                    if (!!memo_sender.public_key && !!memo_to.public_key) {
-                        let nonce =
-                            optional_nonce == null
-                                ? TransactionHelper.unique_nonce_uint64()
-                                : optional_nonce;
-                        memo_object = {
-                            from: memo_sender.public_key,
-                            to: memo_to.public_key,
-                            nonce,
-                            message: encrypt_memo
-                                ? Aes.encrypt_with_checksum(
-                                      memo_sender.private_key,
-                                      memo_to.public_key,
-                                      nonce,
-                                      memo
-                                  )
-                                : Buffer.isBuffer(memo)
-                                    ? memo.toString("utf-8")
-                                    : memo
-                        };
-                    }
-                }
+                // CubWallet encrypts a plaintext memo with the sender memo key.
+                // The page no longer has that private key.
+                let memo_object = memoForWallet(memo);
+                void encrypt_memo;
+                void optional_nonce;
+                void chain_memo_sender;
 
                 // Allow user to choose asset with which to pay fees #356
                 let fee_asset = chain_fee_asset.toJS();
@@ -354,58 +330,11 @@ const ApplicationApi = {
         ]).then(res => {
             let [chain_memo_sender, chain_to] = res;
 
-            let memo_from_public, memo_to_public;
-            if (memo && encrypt_memo) {
-                memo_from_public = chain_memo_sender.getIn([
-                    "options",
-                    "memo_key"
-                ]);
-
-                // The 1s are base58 for all zeros (null)
-                if (/111111111111111111111/.test(memo_from_public)) {
-                    memo_from_public = null;
-                }
-
-                memo_to_public = chain_to.getIn(["options", "memo_key"]);
-                if (/111111111111111111111/.test(memo_to_public)) {
-                    memo_to_public = null;
-                }
-            }
-
-            let memo_from_privkey;
-            if (encrypt_memo && memo) {
-                memo_from_privkey = WalletDb.getPrivateKey(memo_from_public);
-
-                if (!memo_from_privkey) {
-                    throw new Error(
-                        "Missing private memo key for sender: " + from_account
-                    );
-                }
-            }
-
-            let memo_object;
-            if (memo && memo_to_public && memo_from_public) {
-                let nonce =
-                    optional_nonce == null
-                        ? TransactionHelper.unique_nonce_uint64()
-                        : optional_nonce;
-
-                memo_object = {
-                    from: memo_from_public,
-                    to: memo_to_public,
-                    nonce,
-                    message: encrypt_memo
-                        ? Aes.encrypt_with_checksum(
-                              memo_from_privkey,
-                              memo_to_public,
-                              nonce,
-                              memo
-                          )
-                        : Buffer.isBuffer(memo)
-                            ? memo.toString("utf-8")
-                            : memo
-                };
-            }
+            let memo_object = memoForWallet(memo);
+            void encrypt_memo;
+            void optional_nonce;
+            void chain_memo_sender;
+            void chain_to;
 
             let tr = new TransactionBuilder();
             tr.add_type_operation("asset_issue", {
@@ -675,35 +604,7 @@ const ApplicationApi = {
             claimAsset: await this._ensureAsset(claimAsset),
             feeAsset: await this._ensureAsset(feeAsset)
         };
-        let memo_object;
-        let optional_nonce = null;
-        let encrypt_memo = true;
-
-        if (memo) {
-            let memo_sender = this._get_memo_keys(objects.to, true);
-            let memo_to = this._get_memo_keys(objects.from, false);
-            if (!!memo_sender.public_key && !!memo_to.public_key) {
-                let nonce =
-                    optional_nonce == null
-                        ? TransactionHelper.unique_nonce_uint64()
-                        : optional_nonce;
-                memo_object = {
-                    from: memo_sender.public_key,
-                    to: memo_to.public_key,
-                    nonce,
-                    message: encrypt_memo
-                        ? Aes.encrypt_with_checksum(
-                              memo_sender.private_key,
-                              memo_to.public_key,
-                              nonce,
-                              memo
-                          )
-                        : Buffer.isBuffer(memo)
-                            ? memo.toString("utf-8")
-                            : memo
-                };
-            }
-        }
+        let memo_object = memoForWallet(memo);
 
         let transactionBuilder = new TransactionBuilder();
         let op = transactionBuilder.get_type_operation(

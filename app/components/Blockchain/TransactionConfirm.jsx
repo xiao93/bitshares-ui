@@ -275,6 +275,15 @@ class TransactionConfirm extends React.Component {
                     noCloseBtn={true}
                 >
                     <div className="grid-block vertical no-padding no-margin">
+                        {!broadcast && !broadcasting && !this.props.error ? (
+                            <Alert
+                                type="info"
+                                message={counterpart.translate(
+                                    "cubwallet.confirm_hint"
+                                )}
+                            />
+                        ) : null}
+
                         {this.props.error ? (
                             <Alert type="error" message={error_message} />
                         ) : null}

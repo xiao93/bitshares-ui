@@ -6,18 +6,17 @@ import idb_helper from "idb-helper";
 import {cloneDeep} from "lodash-es";
 
 import PrivateKeyStore from "stores/PrivateKeyStore";
-import SettingsStore from "stores/SettingsStore";
 import {WalletTcomb} from "./tcomb_structs";
 import TransactionConfirmActions from "actions/TransactionConfirmActions";
 import WalletUnlockActions from "actions/WalletUnlockActions";
 import PrivateKeyActions from "actions/PrivateKeyActions";
-import AccountActions from "actions/AccountActions";
 import {ChainStore, PrivateKey, key, Aes} from "bitsharesjs";
 import {Apis, ChainConfig} from "bitsharesjs-ws";
 import AddressIndex from "stores/AddressIndex";
 import SettingsActions from "actions/SettingsActions";
 import {Notification} from "bitshares-ui-style-guide";
 import counterpart from "counterpart";
+import * as cubwallet from "cubwallet/provider";
 
 let aes_private = null;
 let _passwordKey = null;
@@ -127,103 +126,63 @@ class WalletDb extends BaseStore {
         return this.decryptTcomb_PrivateKey(private_key_tcomb);
     }
 
+    /**
+     * Sign (and optionally broadcast) with CubWallet.
+     *
+     * Local private keys are not used. The extension receives only the
+     * operations; it fills fees, the reference block and expiration, encrypts
+     * plaintext memos, and shows its own approval window. `signer_pubkeys`
+     * and `extra_keys` are ignored because the page no longer has keys.
+     */
     process_transaction(tr, signer_pubkeys, broadcast, extra_keys = []) {
-        const passwordLogin = SettingsStore.getState().settings.get(
-            "passwordLogin"
-        );
-
-        if (
-            !passwordLogin &&
-            this.state.wallet &&
-            Apis.instance().chain_id !== this.state.wallet.chain_id
-        )
-            return Promise.reject(
-                "Mismatched chain_id; expecting " +
-                    this.state.wallet.chain_id +
-                    ", but got " +
-                    Apis.instance().chain_id
-            );
-
-        return WalletUnlockActions.unlock()
-            .then(() => {
-                AccountActions.tryToSetCurrentAccount();
-                return Promise.all([
-                    tr.set_required_fees(),
-                    tr.update_head_block()
-                ]).then(() => {
-                    let signer_pubkeys_added = {};
-                    if (signer_pubkeys) {
-                        // Balance claims are by address, only the private
-                        // key holder can know about these additional
-                        // potential keys.
-                        let pubkeys = PrivateKeyStore.getPubkeys_having_PrivateKey(
-                            signer_pubkeys
-                        );
-                        if (!pubkeys.length)
-                            throw new Error("Missing signing key");
-
-                        for (let pubkey_string of pubkeys) {
-                            let private_key = this.getPrivateKey(pubkey_string);
-                            tr.add_signer(private_key, pubkey_string);
-                            signer_pubkeys_added[pubkey_string] = true;
-                        }
-                    }
-
-                    return tr
-                        .get_potential_signatures()
-                        .then(({pubkeys, addys}) => {
-                            let my_pubkeys = PrivateKeyStore.getPubkeys_having_PrivateKey(
-                                pubkeys.concat(extra_keys),
-                                addys
-                            );
-
-                            //{//Testing only, don't send All public keys!
-                            //    let pubkeys_all = PrivateKeyStore.getPubkeys() // All public keys
-                            //    tr.get_required_signatures(pubkeys_all).then( required_pubkey_strings =>
-                            //        console.log('get_required_signatures all\t',required_pubkey_strings.sort(), pubkeys_all))
-                            //    tr.get_required_signatures(my_pubkeys).then( required_pubkey_strings =>
-                            //        console.log('get_required_signatures normal\t',required_pubkey_strings.sort(), pubkeys))
-                            //}
-                            return tr
-                                .get_required_signatures(my_pubkeys)
-                                .then(required_pubkeys => {
-                                    for (let pubkey_string of required_pubkeys) {
-                                        if (signer_pubkeys_added[pubkey_string])
-                                            continue;
-                                        let private_key = this.getPrivateKey(
-                                            pubkey_string
-                                        );
-                                        if (!private_key)
-                                            // This should not happen, get_required_signatures will only
-                                            // returned keys from my_pubkeys
-                                            throw new Error(
-                                                "Missing signing key for " +
-                                                    pubkey_string
-                                            );
-                                        tr.add_signer(
-                                            private_key,
-                                            pubkey_string
-                                        );
-                                    }
-                                });
-                        })
-                        .then(() => {
-                            if (broadcast) {
-                                if (this.confirm_transactions) {
-                                    let p = new Promise((resolve, reject) => {
-                                        TransactionConfirmActions.confirm(
-                                            tr,
-                                            resolve,
-                                            reject
-                                        );
-                                    });
-                                    return p;
-                                } else return tr.broadcast();
-                            } else return tr.serialize();
-                        });
+        // The extension chooses the signing keys. Callers still pass these.
+        void signer_pubkeys;
+        void extra_keys;
+        return cubwallet
+            .whenReady(null, 1500)
+            .then(provider => {
+                return cubwallet.getChain(provider).then(chain => {
+                    return {provider, chain};
                 });
             })
-            .catch(() => {});
+            .then(({provider, chain}) => {
+                const appChain = Apis.instance().chain_id;
+                if (
+                    appChain &&
+                    chain &&
+                    chain.chainId &&
+                    appChain !== chain.chainId
+                ) {
+                    const error = new Error(
+                        counterpart.translate("cubwallet.chain_mismatch", {
+                            network: chain.network || chain.chainId
+                        })
+                    );
+                    error.code = "chain_mismatch";
+                    throw error;
+                }
+                return Promise.all([
+                    tr.set_required_fees().catch(() => null),
+                    tr.update_head_block().catch(() => null)
+                ]).then(() => provider);
+            })
+            .then(provider => {
+                const operations = cubwallet.operationsFromTransaction(tr);
+                if (broadcast && this.confirm_transactions) {
+                    cubwallet.attachBroadcast(tr, operations, provider);
+                    return new Promise((resolve, reject) => {
+                        TransactionConfirmActions.confirm(tr, resolve, reject);
+                    });
+                }
+                if (broadcast) {
+                    return cubwallet
+                        .signAndBroadcast(provider, operations)
+                        .then(cubwallet.toBroadcastResult);
+                }
+                return cubwallet
+                    .signTransaction(provider, operations)
+                    .then(result => result.signed_transaction);
+            });
     }
 
     transaction_update() {

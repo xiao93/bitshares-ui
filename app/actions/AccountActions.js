@@ -36,6 +36,14 @@ class AccountActions {
     }
 
     /**
+     * Accounts authorized for this origin by the CubWallet extension.
+     * `accounts` is `{id, name}[]`.
+     */
+    setCubAccounts(accounts) {
+        return accounts || [];
+    }
+
+    /**
      *  TODO:  The concept of current accounts is deprecated and needs to be removed
      */
     setCurrentAccount(name) {

@@ -12,8 +12,9 @@ import RestoreSettings from "./RestoreSettings";
 import ResetSettings from "./ResetSettings";
 import BackupSettings from "./BackupSettings";
 import AccessSettings from "./AccessSettings";
+import CubWalletConnect from "../Login/CubWalletConnect";
 import {set} from "lodash-es";
-import {getAllowedLogins, getFaucet} from "../../branding";
+import {getFaucet} from "../../branding";
 import {Input, Form} from "bitshares-ui-style-guide";
 
 class Settings extends React.Component {
@@ -34,14 +35,11 @@ class Settings extends React.Component {
             "filteredServiceProviders",
             "browser_notifications",
             "showSettles",
-            "walletLockTimeout",
             "themes",
             "showAssetPercent",
             "viewOnlyMode",
             "showProposedTx"
         ];
-        // disable that the user can change login method if only one is allowed
-        if (getAllowedLogins().length > 1) general.push("passwordLogin");
         general.push("reset");
 
         this.state = {
@@ -146,11 +144,8 @@ class Settings extends React.Component {
         let menuEntries = [];
 
         menuEntries.push("general");
-        if (!props.settings.get("passwordLogin")) menuEntries.push("wallet");
+        menuEntries.push("cubwallet");
         menuEntries.push("accounts");
-        if (!props.settings.get("passwordLogin")) menuEntries.push("password");
-        if (!props.settings.get("passwordLogin")) menuEntries.push("backup");
-        if (!props.settings.get("passwordLogin")) menuEntries.push("restore");
         menuEntries.push("access");
 
         if (getFaucet().show) menuEntries.push("faucet_address");
@@ -320,6 +315,10 @@ class Settings extends React.Component {
         switch (activeEntry) {
             case "accounts":
                 entries = <AccountsSettings />;
+                break;
+
+            case "cubwallet":
+                entries = <CubWalletConnect compact />;
                 break;
 
             case "wallet":

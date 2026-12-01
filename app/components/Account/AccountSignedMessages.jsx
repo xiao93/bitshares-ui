@@ -249,6 +249,10 @@ class AccountSignedMessages extends React.Component {
                                         <h3>
                                             <Translate content="account.signedmessages.signmessage" />
                                         </h3>
+                                        <Translate
+                                            content="cubwallet.sign_message_unsupported"
+                                            component="p"
+                                        />
                                     </div>
                                     <PubKeyInput
                                         ref="memo_key"
@@ -274,7 +278,8 @@ class AccountSignedMessages extends React.Component {
                                     />
                                     <span>
                                         <button
-                                            className="button"
+                                            className="button disabled"
+                                            disabled
                                             onClick={this._tabSMSignAction.bind(
                                                 this
                                             )}
